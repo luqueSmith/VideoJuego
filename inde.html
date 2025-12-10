@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Space Aventura - Vanilla JS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Fuente similar a la original -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #020617;
+      --bg-light: #e2e8f0;
+      --text-dark: #0f172a;
+      --text-light: #f9fafb;
+      --cyan: #22d3ee;
+      --purple: #a855f7;
+      --slate-100: #e2e8f0;
+      --slate-400: #94a3b8;
+      --slate-800: #1e293b;
+      --yellow: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+
+    body {
+      font-family: 'Fredoka', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    body.light {
+      background: var(--bg-light);
+      color: var(--text-dark);
+    }
+
+    #loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #020617;
+      color: #fff;
+      z-index: 100;
+    }
+
+    body.light #loader {
+      background: #e2e8f0;
+      color: #020617;
+    }
+
+    .loader-spinner-wrapper {
+      position: relative;
+      margin-bottom: 1.5rem;
+    }
+
+    .loader-spinner,
+    .loader-spinner-outer {
+      border-radius: 999px;
+      border-style: solid;
+      border-width: 4px;
+      width: 64px;
+      height: 64px;
+    }
+
+    .loader-spinner {
+      border-top-color: var(--cyan);
+      border-bottom-color: var(--cyan);
+      border-left-color: transparent;
+      border-right-color: transparent;
+      animation: spin 1s linear infinite;
+    }
+
+    .loader-spinner-outer {
+      position: absolute;
+      inset: 0;
+      border-top-color: var(--purple);
+      border-bottom-color: var(--purple);
+      border-left-color: transparent;
+      border-right-color: transparent;
+      opacity: 0.2;
+      animation: ping 1.5s ease-out infinite;
+    }
+
+    .loader-text {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      background: linear-gradient(to right, var(--cyan), var(--purple));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: pulse 1.2s ease-in-out infinite;
+      text-align: center;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes ping {
+      0% {
+        transform: scale(1);
+        opacity: 0.3;
+      }
+      80%, 100% {
+        transform: scale(1.5);
+        opacity: 0;
+      }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    #app {
+      display: none; /* se muestra cuando cargan las imágenes */
+      min-height: 100vh;
+      width: 100%;
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .app-inner {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .game-shell {
+      position: relative;
+      width: 100%;
+      max-width: 400px;
+      aspect-ratio: 2 / 3;
+      max-height: 85vh;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow:
+        0 25px 50px rgba(15, 23, 42, 0.7),
+        0 0 0 8px rgba(148, 163, 184, 0.7);
+      background: #020617;
+    }
+
+    body.light .game-shell {
+      background: #0f172a;
+      box-shadow:
+        0 25px 50px rgba(148, 163, 184, 0.9),
+        0 0 0 8px rgba(226, 232, 240, 1);
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .score-overlay {
+      position: absolute;
+      top: 2rem;
+      left: 0;
+      right: 0;
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+      font-weight: 800;
+      font-size: clamp(3rem, 7vw, 4.5rem);
+      text-shadow: 0 8px 20px rgba(15, 23, 42, 0.9);
+    }
+
+    body.light .score-overlay {
+      color: #ffffff;
+    }
+
+    .score-overlay span {
+      background: linear-gradient(to bottom, #ffffff, #a5f3fc);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    body.light .score-overlay span {
+      color: #ffffff;
+      background: none;
+      -webkit-background-clip: border-box;
+    }
+
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+
+    .overlay-screen.visible {
+      display: flex;
+    }
+
+    .overlay-bg-idle {
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(2px);
+    }
+
+    .overlay-bg-gameover {
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(6px);
+    }
+
+    .overlay-card {
+      padding: 2rem;
+      border-radius: 24px;
+      text-align: center;
+      max-width: 320px;
+      cursor: pointer;
+      transform: translateY(0);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      border: 1px solid rgba(248, 250, 252, 0.6);
+      box-shadow: 0 20px 30px rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.85);
+    }
+
+    body.light .overlay-card {
+      background: rgba(255, 255, 255, 0.8);
+      border-color: rgba(226, 232, 240, 1);
+      box-shadow: 0 20px 30px rgba(148, 163, 184, 0.9);
+      color: #0f172a;
+    }
+
+    .overlay-card:hover {
+      transform: translateY(-4px) scale(1.02);
+      box-shadow: 0 24px 45px rgba(15, 23, 42, 1);
+    }
+
+    .title-gradient {
+      font-size: clamp(2.4rem, 6vw, 3rem);
+      font-weight: 900;
+      line-height: 1.1;
+      margin-bottom: 0.5rem;
+      background: linear-gradient(to right, #67e8f9, #60a5fa, #a855f7);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-transform: uppercase;
+    }
+
+    .divider {
+      width: 80px;
+      height: 6px;
+      border-radius: 999px;
+      margin: 0 auto 1.5rem auto;
+      background: rgba(248, 250, 252, 0.9);
+      box-shadow: 0 0 12px rgba(248, 250, 252, 0.8);
+    }
+
+    body.light .divider {
+      background: rgba(15, 23, 42, 0.9);
+      box-shadow: none;
+    }
+
+    .tap-text {
+      color: #f9fafb;
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      text-shadow: 0 4px 10px rgba(15, 23, 42, 0.9);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+
+    body.light .tap-text {
+      color: #0f172a;
+      text-shadow: none;
+    }
+
+    .creator-pill {
+      margin-top: 1.5rem;
+      display: inline-block;
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      background: rgba(15, 23, 42, 0.7);
+      color: rgba(248, 250, 252, 0.8);
+    }
+
+    body.light .creator-pill {
+      background: rgba(255, 255, 255, 0.9);
+      color: #0f172a;
+      border-color: rgba(148, 163, 184, 0.5);
+    }
+
+    .creator-pill span {
+      font-weight: 800;
+      background: linear-gradient(to right, #a855f7, #22d3ee);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* GAME OVER CARD */
+    .gameover-card h2 {
+      font-size: 2.2rem;
+      font-weight: 900;
+      margin-bottom: 1.5rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .gameover-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.8rem;
+      text-align: left;
+    }
+
+    .stat-box {
+      border-radius: 18px;
+      padding: 0.9rem;
+      background: rgba(15, 23, 42, 0.7);
+    }
+
+    body.light .stat-box {
+      background: rgba(248, 250, 252, 0.9);
+    }
+
+    .stat-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      color: #9ca3af;
+      margin-bottom: 0.25rem;
+    }
+
+    body.light .stat-label {
+      color: #6b7280;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 900;
+    }
+
+    .stat-best {
+      background: rgba(113, 63, 18, 0.6);
+      border: 1px solid rgba(234, 179, 8, 0.7);
+    }
+
+    body.light .stat-best {
+      background: #fffbeb;
+      border-color: #facc15;
+    }
+
+    .stat-best .stat-label {
+      color: #eab308;
+    }
+
+    .stat-best .stat-value {
+      color: #facc15;
+    }
+
+    .retry-btn {
+      display: inline-block;
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: 14px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 12px 25px rgba(88, 28, 135, 0.8);
+      background: linear-gradient(to right, #7c3aed, #22d3ee);
+      color: #f9fafb;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .retry-btn:active {
+      transform: translateY(1px) scale(0.98);
+      box-shadow: 0 8px 16px rgba(76, 29, 149, 0.8);
+    }
+
+    body.light .retry-btn {
+      box-shadow: 0 12px 23px rgba(59, 130, 246, 0.7);
+      background: linear-gradient(to right, #3b82f6, #22c55e);
+    }
+
+    /* BOTTOM INFO */
+    .footer-info {
+      text-align: center;
+      font-size: 0.8rem;
+    }
+
+    .footer-text {
+      margin-bottom: 0.75rem;
+      color: #64748b;
+    }
+
+    body.light .footer-text {
+      color: #4b5563;
+    }
+
+    .key-chip {
+      display: inline-block;
+      margin: 0 0.2rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.8);
+      background: rgba(15, 23, 42, 0.7);
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    body.light .key-chip {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    .credit-pill {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.7);
+      background: rgba(15, 23, 42, 0.9);
+      color: #94a3b8;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+    }
+
+    body.light .credit-pill {
+      background: #ffffff;
+      border-color: #e5e7eb;
+      color: #6b7280;
+    }
+
+    .credit-pill span {
+      font-weight: 700;
+      color: #22d3ee;
+    }
+
+    body.light .credit-pill span {
+      color: #0ea5e9;
+    }
+
+    /* MODE TOGGLE */
+    .mode-toggle {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      z-index: 50;
+    }
+
+    .mode-toggle button {
+      border: none;
+      padding: 0.55rem;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(15, 23, 42, 0.8);
+      background: #020617;
+      color: #facc15;
+      border: 1px solid rgba(147, 51, 234, 0.8);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .mode-toggle button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 14px 25px rgba(15, 23, 42, 1);
+    }
+
+    .mode-toggle button:active {
+      transform: scale(0.97);
+      box-shadow: 0 5px 10px rgba(15, 23, 42, 1);
+    }
+
+    body.light .mode-toggle button {
+      background: #ffffff;
+      color: #f97316;
+      border-color: rgba(251, 146, 60, 0.6);
+      box-shadow: 0 10px 20px rgba(148, 163, 184, 0.7);
+    }
+
+    .mode-toggle-icon {
+      font-size: 1.4rem;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="dark">
+  <!-- Botón de modo día/noche -->
+  <div class="mode-toggle">
+    <button id="modeToggleBtn" title="Cambiar a modo día">
+      <span id="modeIcon" class="mode-toggle-icon">☀️</span>
+    </button>
+  </div>
+
+  <!-- Pantalla de carga de assets -->
+  <div id="loader">
+    <div class="loader-spinner-wrapper">
+      <div class="loader-spinner"></div>
+      <div class="loader-spinner-outer"></div>
+    </div>
+    <div class="loader-text">INICIANDO MOTORES...</div>
+  </div>
+
+  <!-- App principal -->
+  <div id="app">
+    <div class="app-inner">
+      <div class="game-shell">
+        <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+        <!-- Marcador -->
+        <div class="score-overlay">
+          <span id="scoreText">0</span>
+        </div>
+
+        <!-- Pantalla Inicio -->
+        <div id="startScreen" class="overlay-screen overlay-bg-idle visible">
+          <div class="overlay-card">
+            <div class="title-gradient">
+              Space<br/>Aventura
+            </div>
+            <div class="divider"></div>
+            <div class="tap-text">TOCA PARA DESPEGAR</div>
+            <div class="creator-pill">
+              Creado por <span>Smith&nbsp;Luque</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pantalla Game Over -->
+        <div id="gameOverScreen" class="overlay-screen overlay-bg-gameover">
+          <div class="overlay-card gameover-card">
+            <h2>MISIÓN FALLIDA</h2>
+            <div class="gameover-grid">
+              <div class="stat-box">
+                <div class="stat-label">Score</div>
+                <div id="finalScore" class="stat-value">0</div>
+              </div>
+              <div class="stat-box stat-best">
+                <div class="stat-label">Best</div>
+                <div id="bestScore" class="stat-value">0</div>
+              </div>
+            </div>
+            <button id="retryBtn" class="retry-btn">REINTENTAR</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Info inferior -->
+      <div class="footer-info">
+        <p class="footer-text">
+          Usa
+          <span class="key-chip">Espacio</span>
+          o
+          <span class="key-chip">Click / Toque</span>
+          para volar.
+        </p>
+        <div class="credit-pill">
+          Hecho por <span>Smith&nbsp;Luque</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- CONSTANTES (extraídas de tu constants.ts) ---
+    const CANVAS_WIDTH = 400;
+    const CANVAS_HEIGHT = 600;
+
+    const CONFIG = {
+      gravity: 0.25,
+      jumpStrength: 4.5,
+      pipeSpeed: 2,
+      pipeSpawnRate: 120,
+      pipeGap: 150,
+    };
+
+    const BIRD_DIMENSIONS = {
+      width: 60,
+      height: 34,
+      startX: 50,
+      startY: CANVAS_HEIGHT / 2
+    };
+
+    const GameStatus = {
+      IDLE: 'IDLE',
+      PLAYING: 'PLAYING',
+      GAME_OVER: 'GAME_OVER'
+    };
+
+    // --- ESTADO DEL JUEGO ---
+    let status = GameStatus.IDLE;
+    let isDarkMode = false;
+    let assets = { bgDay: null, bgNight: null };
+
+    const bird = {
+      x: BIRD_DIMENSIONS.startX,
+      y: BIRD_DIMENSIONS.startY,
+      width: BIRD_DIMENSIONS.width,
+      height: BIRD_DIMENSIONS.height,
+      velocity: 0,
+      rotation: 0
+    };
+
+    const pipes = [];
+    const particles = [];
+
+    let frameCount = 0;
+    let bgOffset = 0;
+    let score = 0;
+    let displayScore = 0;
+    let highScore = 0;
+    let animationId = 0;
+
+    // --- ELEMENTOS DEL DOM ---
+    const loaderEl = document.getElementById('loader');
+    const appEl = document.getElementById('app');
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreText = document.getElementById('scoreText');
+    const startScreenEl = document.getElementById('startScreen');
+    const gameOverScreenEl = document.getElementById('gameOverScreen');
+    const finalScoreEl = document.getElementById('finalScore');
+    const bestScoreEl = document.getElementById('bestScore');
+    const retryBtn = document.getElementById('retryBtn');
+
+    const modeToggleBtn = document.getElementById('modeToggleBtn');
+    const modeIcon = document.getElementById('modeIcon');
+
+    // --- CARGA DE IMÁGENES (basado en AssetLoader) ---
+    function loadImages(callback) {
+      const imageUrls = {
+        bgDay: 'https://images.unsplash.com/photo-1629814249584-bd4275970e3c?q=80&w=800&auto=format&fit=crop',
+        bgNight: 'https://images.unsplash.com/photo-1563089145-599997674d42?q=80&w=800&auto=format&fit=crop'
+      };
+
+      const loaded = {};
+      const keys = Object.keys(imageUrls);
+      let pending = keys.length;
+
+      keys.forEach(key => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.src = imageUrls[key];
+        img.onload = () => {
+          loaded[key] = img;
+          pending--;
+          if (pending === 0) {
+            callback(loaded);
+          }
+        };
+        img.onerror = () => {
+          // fallback: imagen vacía para no romper el juego
+          loaded[key] = new Image();
+          pending--;
+          if (pending === 0) {
+            callback(loaded);
+          }
+        };
+      });
+    }
+
+    // --- UI / MODOS ---
+    function setDarkMode(enabled) {
+      isDarkMode = enabled;
+      if (enabled) {
+        document.body.classList.remove('light');
+        document.body.classList.add('dark');
+        modeIcon.textContent = '☀️';  // mostrar sol para pasar a día
+        modeToggleBtn.title = 'Cambiar a modo día';
+      } else {
+        document.body.classList.remove('dark');
+        document.body.classList.add('light');
+        modeIcon.textContent = '🌙';  // mostrar luna para pasar a noche
+        modeToggleBtn.title = 'Cambiar a modo noche';
+      }
+    }
+
+    modeToggleBtn.addEventListener('click', () => {
+      setDarkMode(!isDarkMode);
+    });
+
+    function updateUI() {
+      scoreText.textContent = displayScore.toString();
+      finalScoreEl.textContent = displayScore.toString();
+      bestScoreEl.textContent = highScore.toString();
+
+      if (status === GameStatus.IDLE) {
+        startScreenEl.classList.add('visible');
+        gameOverScreenEl.classList.remove('visible');
+      } else if (status === GameStatus.GAME_OVER) {
+        startScreenEl.classList.remove('visible');
+        gameOverScreenEl.classList.add('visible');
+      } else {
+        startScreenEl.classList.remove('visible');
+        gameOverScreenEl.classList.remove('visible');
+      }
+    }
+
+    // --- LÓGICA DEL JUEGO ---
+    function initGame() {
+      bird.x = BIRD_DIMENSIONS.startX;
+      bird.y = BIRD_DIMENSIONS.startY;
+      bird.width = BIRD_DIMENSIONS.width;
+      bird.height = BIRD_DIMENSIONS.height;
+      bird.velocity = 0;
+      bird.rotation = 0;
+
+      pipes.length = 0;
+      particles.length = 0;
+
+      score = 0;
+      displayScore = 0;
+      frameCount = 0;
+      bgOffset = 0;
+      status = GameStatus.IDLE;
+
+      updateUI();
+    }
+
+    function jump() {
+      if (status === GameStatus.PLAYING) {
+        bird.velocity = -CONFIG.jumpStrength;
+        spawnParticles(5, 4);
+      } else if (status === GameStatus.IDLE) {
+        status = GameStatus.PLAYING;
+        bird.velocity = -CONFIG.jumpStrength;
+      } else if (status === GameStatus.GAME_OVER) {
+        initGame();
+      }
+      updateUI();
+    }
+
+    function onKeyDown(e) {
+      if (e.code === 'Space' || e.code === 'ArrowUp') {
+        jump();
+        e.preventDefault();
+      }
+    }
+
+    function onPointerDown(e) {
+      jump();
+      e.preventDefault();
+    }
+
+    function gameOver() {
+      status = GameStatus.GAME_OVER;
+      if (score > highScore) {
+        highScore = score;
+        try {
+          localStorage.setItem('flappyHighScore', String(highScore));
+        } catch (err) {
+          // ignorar si storage falla
+        }
+      }
+      displayScore = score;
+      updateUI();
+    }
+
+    // --- SISTEMA DE PARTÍCULAS ---
+    function spawnParticles(count, speedMultiplier = 1) {
+      const engineX = bird.x;
+      const engineY = bird.y + bird.height / 2;
+
+      for (let i = 0; i < count; i++) {
+        let color;
+        if (isDarkMode) {
+          const hue = Math.floor(Math.random() * 60) + 180; // 180-240 (azules/cyan)
+          color = `hsla(${hue}, 100%, 70%, 1)`;
+        } else {
+          const hue = Math.floor(Math.random() * 50) + 10; // 10-60 (rojo/amarillo)
+          color = `hsla(${hue}, 100%, 60%, 1)`;
+        }
+
+        particles.push({
+          x: engineX,
+          y: engineY + (Math.random() * 10 - 5),
+          vx: (Math.random() - 2) * 2 * speedMultiplier,
+          vy: (Math.random() - 0.5) * 2,
+          life: 1.0,
+          size: Math.random() * 4 + 2,
+          color
+        });
+      }
+    }
+
+    function updateParticles() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.04;
+        p.size *= 0.92;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    function drawParticles() {
+      particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // --- DIBUJO DE NAVE ESPACIAL (adaptado de tu FlappyGame) ---
+    function drawSpaceship(width, height) {
+      const halfW = width / 2;
+      const halfH = height / 2;
+
+      const bodyColorStart = isDarkMode ? '#cbd5e1' : '#f8fafc';
+      const bodyColorEnd = isDarkMode ? '#475569' : '#cbd5e1';
+      const cockpitColor = isDarkMode ? '#06b6d4' : '#f59e0b';
+      const engineColor = isDarkMode ? '#3b82f6' : '#ef4444';
+      const detailColor = isDarkMode ? '#1e293b' : '#64748b';
+
+      // 1. Brillo motor
+      ctx.shadowBlur = 20;
+      ctx.shadowColor = engineColor;
+      ctx.fillStyle = engineColor;
+      ctx.beginPath();
+      ctx.ellipse(-halfW, 2, 5, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // 2. Fuselaje principal
+      const bodyGrad = ctx.createLinearGradient(-halfW, 0, halfW, 0);
+      bodyGrad.addColorStop(0, bodyColorEnd);
+      bodyGrad.addColorStop(1, bodyColorStart);
+
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = detailColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(halfW, 0);          // nariz
+      ctx.lineTo(-halfW, -halfH);    // cola superior
+      ctx.lineTo(-halfW + 8, 0);     // muesca trasera
+      ctx.lineTo(-halfW, halfH);     // cola inferior
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 3. "Ala" sombreada
+      ctx.fillStyle = isDarkMode ? 'rgba(0,0,0,0.3)' : 'rgba(0,0,0,0.08)';
+      ctx.beginPath();
+      ctx.moveTo(-halfW + 10, 0);
+      ctx.lineTo(-halfW + 30, -halfH + 4);
+      ctx.lineTo(-halfW + 30, halfH - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4. Cabina
+      ctx.fillStyle = cockpitColor;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, width / 5, height / 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brillo de cabina
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath();
+      ctx.ellipse(2, -4, width / 10, height / 8, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // --- UPDATE ---
+    function updateGame() {
+      if (status !== GameStatus.PLAYING) return;
+
+      // Física del pájaro/nave
+      bird.velocity += CONFIG.gravity;
+      bird.y += bird.velocity;
+      bird.rotation = Math.min(Math.PI / 5, Math.max(-Math.PI / 5, bird.velocity * 0.08));
+
+      // Partículas
+      spawnParticles(1);
+      updateParticles();
+
+      // Spawn de tuberías
+      frameCount++;
+      if (frameCount % CONFIG.pipeSpawnRate === 0) {
+        const minPipeHeight = 50;
+        const availableHeight = CANVAS_HEIGHT - CONFIG.pipeGap - (minPipeHeight * 2);
+        const randomOffset = Math.random() * availableHeight;
+
+        pipes.push({
+          x: CANVAS_WIDTH,
+          width: 60,
+          topHeight: minPipeHeight + randomOffset,
+          gap: CONFIG.pipeGap,
+          passed: false
+        });
+      }
+
+      // Movimiento y colisiones
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        const pipe = pipes[i];
+        pipe.x -= CONFIG.pipeSpeed;
+
+        // Sacar tubería fuera de pantalla
+        if (pipe.x + pipe.width < 0) {
+          pipes.splice(i, 1);
+          continue;
+        }
+
+        const hitBoxPadding = 8;
+
+        // Colisión con parte superior
+        if (
+          bird.x + hitBoxPadding < pipe.x + pipe.width &&
+          bird.x + bird.width - hitBoxPadding > pipe.x &&
+          bird.y + hitBoxPadding < pipe.topHeight
+        ) {
+          gameOver();
+        }
+
+        // Colisión con parte inferior
+        if (
+          bird.x + hitBoxPadding < pipe.x + pipe.width &&
+          bird.x + bird.width - hitBoxPadding > pipe.x &&
+          bird.y + bird.height - hitBoxPadding > pipe.topHeight + pipe.gap
+        ) {
+          gameOver();
+        }
+
+        // Puntaje
+        if (!pipe.passed && bird.x > pipe.x + pipe.width) {
+          pipe.passed = true;
+          score += 1;
+          displayScore = score;
+          updateUI();
+        }
+      }
+
+      // Colisión con suelo o techo
+      if (bird.y + bird.height >= CANVAS_HEIGHT || bird.y < 0) {
+        gameOver();
+      }
+
+      bgOffset = (bgOffset - 0.5) % CANVAS_WIDTH;
+    }
+
+    // --- DRAW ---
+    function drawGame() {
+      ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      // Fondo
+      const bgImage = isDarkMode ? assets.bgNight : assets.bgDay;
+      if (bgImage && bgImage.width > 0) {
+        ctx.drawImage(bgImage, bgOffset, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        ctx.drawImage(bgImage, bgOffset + CANVAS_WIDTH, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        if (isDarkMode) {
+          ctx.fillStyle = 'rgba(10, 10, 30, 0.4)';
+          ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        }
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+        if (isDarkMode) {
+          grad.addColorStop(0, '#0f0c29');
+          grad.addColorStop(1, '#24243e');
+        } else {
+          grad.addColorStop(0, '#89f7fe');
+          grad.addColorStop(1, '#66a6ff');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      }
+
+      // Tuberías
+      pipes.forEach(pipe => {
+        const pipeGrad = ctx.createLinearGradient(pipe.x, 0, pipe.x + pipe.width, 0);
+        if (isDarkMode) {
+          pipeGrad.addColorStop(0, '#312e81');
+          pipeGrad.addColorStop(1, '#4338ca');
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = '#818cf8';
+          ctx.strokeStyle = '#6366f1';
+        } else {
+          pipeGrad.addColorStop(0, '#64748b');
+          pipeGrad.addColorStop(1, '#94a3b8');
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#cbd5e1';
+        }
+
+        ctx.fillStyle = pipeGrad;
+        ctx.lineWidth = 2;
+
+        // superior
+        ctx.beginPath();
+        ctx.rect(pipe.x, 0, pipe.width, pipe.topHeight);
+        ctx.fill();
+        ctx.stroke();
+
+        // "cap" superior
+        ctx.fillStyle = isDarkMode ? '#1e1b4b' : '#334155';
+        ctx.beginPath();
+        ctx.rect(pipe.x - 4, pipe.topHeight - 20, pipe.width + 8, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        // inferior
+        const bottomY = pipe.topHeight + pipe.gap;
+        const bottomHeight = CANVAS_HEIGHT - bottomY;
+        ctx.fillStyle = pipeGrad;
+        ctx.beginPath();
+        ctx.rect(pipe.x, bottomY, pipe.width, bottomHeight);
+        ctx.fill();
+        ctx.stroke();
+
+        // "cap" inferior
+        ctx.fillStyle = isDarkMode ? '#1e1b4b' : '#334155';
+        ctx.beginPath();
+        ctx.rect(pipe.x - 4, bottomY, pipe.width + 8, 20);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.shadowBlur = 0;
+
+      // Partículas detrás de la nave
+      drawParticles();
+
+      // Nave
+      ctx.save();
+      ctx.translate(bird.x + bird.width / 2, bird.y + bird.height / 2);
+      ctx.rotate(bird.rotation);
+      drawSpaceship(bird.width, bird.height);
+      ctx.restore();
+
+      // Suelo
+      const groundHeight = 15;
+      if (isDarkMode) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, CANVAS_HEIGHT - groundHeight, CANVAS_WIDTH, groundHeight);
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#d946ef';
+        ctx.fillStyle = '#d946ef';
+        ctx.fillRect(0, CANVAS_HEIGHT - groundHeight - 2, CANVAS_WIDTH, 2);
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, CANVAS_HEIGHT - groundHeight, CANVAS_WIDTH, groundHeight);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(0, CANVAS_HEIGHT - groundHeight - 5, CANVAS_WIDTH, 5);
+        ctx.fillStyle = '#1e293b';
+        for (let i = 0; i < CANVAS_WIDTH; i += 40) {
+          ctx.fillRect((i + (bgOffset % 40)), CANVAS_HEIGHT - groundHeight - 5, 20, 5);
+        }
+      }
+    }
+
+    function loop() {
+      updateGame();
+      drawGame();
+      animationId = requestAnimationFrame(loop);
+    }
+
+    // --- INICIO ---
+    document.addEventListener('DOMContentLoaded', () => {
+      // Recuperar highscore
+      try {
+        const saved = localStorage.getItem('flappyHighScore');
+        if (saved) highScore = parseInt(saved, 10) || 0;
+      } catch (err) {
+        highScore = 0;
+      }
+
+      setDarkMode(false); // empezamos en modo día
+
+      // Eventos de control
+      window.addEventListener('keydown', onKeyDown);
+      canvas.addEventListener('mousedown', onPointerDown);
+      canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+      startScreenEl.addEventListener('mousedown', onPointerDown);
+      startScreenEl.addEventListener('touchstart', onPointerDown, { passive: false });
+      retryBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        initGame();
+      });
+
+      // Cargar imágenes y arrancar
+      loadImages((imgs) => {
+        assets = imgs;
+        loaderEl.style.display = 'none';
+        appEl.style.display = 'flex';
+        initGame();
+        loop();
+      });
+    });
+  </script>
+</body>
+</html>
